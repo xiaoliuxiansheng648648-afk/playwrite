@@ -1,0 +1,50 @@
+name: 打包 Windows EXE
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:  # 允许手动触发
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 安装 Playwright Chromium 浏览器
+        run: python -m playwright install chromium
+
+      - name: 复制浏览器到项目目录
+        shell: pwsh
+        run: |
+          $cacheDir = "$env:USERPROFILE\AppData\Local\ms-playwright"
+          Write-Host "浏览器缓存: $cacheDir"
+          $chromium = Get-ChildItem $cacheDir -Directory | Where-Object { $_.Name -like 'chromium-*' } | Select-Object -First 1
+          if (-not $chromium) {
+            Write-Error "未找到 Chromium 浏览器"
+            exit 1
+          }
+          Write-Host "找到: $($chromium.Name)"
+          if (Test-Path browsers) { Remove-Item -Recurse -Force browsers }
+          Copy-Item -Path $chromium.FullName -Destination "browsers\$($chromium.Name)" -Recurse
+
+      - name: 打包 EXE
+        run: pyinstaller 医保结算助手.spec --clean --noconfirm
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: 医保结算助手-Windows
+          path: dist/医保结算助手.exe

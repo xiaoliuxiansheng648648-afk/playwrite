@@ -1,0 +1,25 @@
+stages:
+  - build
+
+build-windows-exe:
+  stage: build
+  tags:
+    - windows  # 需要 GitLab Windows Runner
+  script:
+    - python --version
+    - pip install -r requirements.txt
+    - python -m playwright install chromium
+    # 复制浏览器
+    - powershell -Command "
+        $cache = \"$env:USERPROFILE\AppData\Local\ms-playwright\";
+        $chromium = Get-ChildItem $cache -Directory | Where-Object { $_.Name -like 'chromium-*' } | Select-Object -First 1;
+        if (Test-Path browsers) { Remove-Item -Recurse -Force browsers };
+        Copy-Item -Path $chromium.FullName -Destination \"browsers\$($chromium.Name)\" -Recurse
+      "
+    # 打包
+    - pyinstaller 医保结算助手.spec --clean --noconfirm
+  artifacts:
+    name: 医保结算助手-Windows
+    paths:
+      - dist/医保结算助手.exe
+    expire_in: 30 days
