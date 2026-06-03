@@ -1,34 +1,59 @@
 import sys, os
+import glob
 from playwright.sync_api import sync_playwright, TimeoutError
 
 def get_browser_path():
     """获取浏览器可执行文件路径（兼容开发环境和 PyInstaller 打包环境）"""
     base_path = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    print(f"[调试] base_path = {base_path}")
+
     # 自动查找 browsers 目录下的 chromium 版本
     browsers_dir = os.path.join(base_path, 'browsers')
+    print(f"[调试] 查找 browsers_dir = {browsers_dir}")
+
     if os.path.isdir(browsers_dir):
-        for entry in os.listdir(browsers_dir):
-            if entry.startswith('chromium-'):
-                chromium_dir = os.path.join(browsers_dir, entry)
-                # Windows 下的路径
-                win_path = os.path.join(chromium_dir, 'chrome-win', 'chrome.exe')
-                if os.path.exists(win_path):
-                    return win_path
-                # macOS 下的路径（开发环境回退）
-                mac_path = os.path.join(chromium_dir, 'chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing')
-                if os.path.exists(mac_path):
-                    return mac_path
+        print(f"[调试] browsers 目录存在，内容: {os.listdir(browsers_dir)}")
+        # 递归查找 chrome.exe
+        for root, dirs, files in os.walk(browsers_dir):
+            if 'chrome.exe' in files:
+                found = os.path.join(root, 'chrome.exe')
+                print(f"[调试] 找到 chrome.exe: {found}")
+                return found
+            # macOS 回退
+            if 'Google Chrome for Testing' in files:
+                found = os.path.join(root, 'Google Chrome for Testing')
+                print(f"[调试] 找到 macOS: {found}")
+                return found
+        print("[调试] 遍历完成，未找到 chrome.exe")
+    else:
+        print(f"[调试] browsers 目录不存在！")
+        # 列出 base_path 下的内容帮助排查
+        if os.path.isdir(base_path):
+            print(f"[调试] base_path 内容: {os.listdir(base_path)}")
+
+    # 回退：尝试使用 playwright 自带的浏览器（开发环境）
+    try:
+        from playwright.sync_api import sync_playwright
+        return None  # 让调用方用默认浏览器
+    except:
+        pass
+
     return None
 
 def main():
     browser_path = get_browser_path()
-    if not os.path.exists(browser_path):
-        print(f"❌ 未找到浏览器文件：{browser_path}")
-        input("请确认打包正确，按任意键退出...")
-        sys.exit(1)
+
+    if browser_path and os.path.exists(browser_path):
+        print(f"✅ 使用内嵌浏览器：{browser_path}")
+    else:
+        print("⚠️ 未找到内嵌浏览器，尝试使用系统默认浏览器...")
+        browser_path = None
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=browser_path, headless=False)
+        if browser_path:
+            browser = p.chromium.launch(executable_path=browser_path, headless=False)
+        else:
+            browser = p.chromium.launch(headless=False)
         context = browser.new_context(
             viewport={"width": 1280, "height": 800},
             locale="zh-CN"

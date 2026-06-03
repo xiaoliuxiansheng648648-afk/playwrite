@@ -47,4 +47,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 医保结算助手-Windows
-          path: dist/医保结算助手.exe
+          path: dist/医保结算助手/

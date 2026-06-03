@@ -87,7 +87,8 @@ if %errorlevel% neq 0 (
 echo.
 echo ========================================
 echo   打包完成！
-echo   输出文件：dist\医保结算助手.exe
+echo   输出目录：dist\医保结算助手\
+echo   可执行文件：dist\医保结算助手\医保结算助手.exe
 echo ========================================
 echo.
 pause
